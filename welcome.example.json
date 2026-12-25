@@ -1,0 +1,31 @@
+{
+  "100000000000000001": {
+    "name": "Mon serveur",
+    "welcome": {
+      "channel_id": "100000000000000021",
+      "text": "👋 Bienvenue {mention} !",
+      "title": "🎉 Un nouveau membre !",
+      "description": "Ravi de t'accueillir sur **{server}** !",
+      "footer": "Nous sommes maintenant {count} sur le serveur",
+      "color": "#9B59B6"
+    },
+    "goodbye": {
+      "channel_id": "100000000000000022",
+      "title": "💔 Au revoir...",
+      "description": "**{user}** a quitté **{server}**. À bientôt peut-être !",
+      "footer": "Nous sommes maintenant {count} sur le serveur",
+      "color": "#95A5A6"
+    }
+  },
+  "100000000000000002": {
+    "name": "Un autre serveur, sans message de départ",
+    "welcome": {
+      "channel_id": "100000000000000023",
+      "text": "👋 Bienvenue {mention} !",
+      "title": "🎉 Un nouveau membre !",
+      "description": "Ravi de t'accueillir sur **{server}** !",
+      "footer": "Nous sommes maintenant {count} sur le serveur",
+      "color": "#3498DB"
+    }
+  }
+}
