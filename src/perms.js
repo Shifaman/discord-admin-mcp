@@ -12,7 +12,7 @@ export function toBits(names = []) {
   let bits = 0n;
   for (const n of names) {
     const bit = byNorm.get(norm(n));
-    if (bit === undefined) throw new Error(`Permission inconnue : « ${n} ». Noms valides : ${PERMISSION_NAMES.join(', ')}`);
+    if (bit === undefined) throw new Error(`Unknown permission: "${n}". Valid names: ${PERMISSION_NAMES.join(', ')}`);
     bits |= bit;
   }
   return bits;
@@ -28,7 +28,7 @@ export function mergeOverwrite(existing, { allow = [], deny = [], reset = [] }) 
   const a = toBits(allow);
   const d = toBits(deny);
   const r = toBits(reset);
-  if (a & d) throw new Error(`Permission à la fois autorisée et refusée : ${toNames(a & d).join(', ')}`);
+  if (a & d) throw new Error(`Permission both allowed and denied: ${toNames(a & d).join(', ')}`);
   const touched = a | d | r;
   return {
     allow: String((BigInt(existing?.allow ?? 0) & ~touched) | a),

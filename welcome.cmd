@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Bot Discord - Bienvenue
+title Discord bot - Welcome
 cd /d "%~dp0"
 node src\welcome.js
 pause

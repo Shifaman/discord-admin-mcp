@@ -12,12 +12,12 @@ export async function startFake() {
     writes: [], fail: null,
     roles: [
       { id: GUILD, name: '@everyone', position: 0, permissions: '1024', color: 0, hoist: false, mentionable: false, managed: false },
-      { id: '100000000000000010', name: 'Membre', position: 1, permissions: '0', color: 0, hoist: false, mentionable: false, managed: false },
+      { id: '100000000000000010', name: 'Member', position: 1, permissions: '0', color: 0, hoist: false, mentionable: false, managed: false },
       { id: '100000000000000011', name: 'Bot', position: 5, permissions: '8', color: 0, hoist: false, mentionable: false, managed: true },
-      { id: '100000000000000012', name: 'Patron', position: 6, permissions: '8', color: 0, hoist: false, mentionable: false, managed: false },
+      { id: '100000000000000012', name: 'Boss', position: 6, permissions: '8', color: 0, hoist: false, mentionable: false, managed: false },
     ],
     channels: [
-      { id: '100000000000000020', name: 'Accueil', type: 4, position: 0, parent_id: null, permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: '2048' }] },
+      { id: '100000000000000020', name: 'Lobby', type: 4, position: 0, parent_id: null, permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: '2048' }] },
       { id: '100000000000000021', name: 'general', type: 0, position: 0, parent_id: '100000000000000020', permission_overwrites: [] },
     ],
     members: [

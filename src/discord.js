@@ -13,22 +13,22 @@ export const normName = (s) => String(s).trim().replace(/^#/, '').toLowerCase().
 export const outranks = (a, b) => a.position > b.position || (a.position === b.position && BigInt(a.id) < BigInt(b.id));
 
 const HINTS = {
-  0: 'Token refusé ou requête non autorisée : relance « npm run setup » avec un token valide.',
-  10004: 'Serveur introuvable : le bot n’y a pas été invité.',
-  50001: 'Accès refusé. Pour lister les membres, active « Server Members Intent » dans Discord Developer Portal > Bot.',
-  50013: 'Permission manquante. Le rôle du bot doit être Administrateur ET placé au-dessus des rôles et membres à gérer (Paramètres du serveur > Rôles). Le propriétaire du serveur ne peut jamais être modifié.',
-  50024: 'Type de salon incompatible. Les salons annonce, conférence et média demandent un serveur Communauté.',
-  50074: 'Ce salon est obligatoire pour un serveur Communauté : change d’abord le salon des règles / mises à jour.',
+  0: 'Token rejected or request not authorized: run "npm run setup" again with a valid token.',
+  10004: 'Server not found: the bot has not been invited to it.',
+  50001: 'Access denied. To list members, enable "Server Members Intent" in the Discord Developer Portal > Bot.',
+  50013: 'Missing permission. The bot’s role must be Administrator AND placed above the roles and members to manage (Server Settings > Roles). The server owner can never be modified.',
+  50024: 'Incompatible channel type. Announcement, stage and media channels require a Community server.',
+  50074: 'This channel is required for a Community server: change the rules / updates channel first.',
 };
 
 export function explainError(e) {
   if (e?.name?.startsWith('RateLimitError')) {
     const wait = Math.ceil(Math.max(e.retryAfter ?? 0, e.timeToReset ?? 0, e.sublimitTimeout ?? 0) / 1000);
-    return `Limite de débit Discord : réessaie dans ${wait} s (renommer un salon est limité à 2 fois par 10 min).`;
+    return `Discord rate limit: try again in ${wait} s (renaming a channel is limited to twice per 10 min).`;
   }
   if (e?.status && 'rawError' in e) {
     const hint = e.status === 401 ? HINTS[0] : HINTS[e.code];
-    return `Discord ${e.status} (code ${e.code}) : ${e.message}${hint ? `\n→ ${hint}` : ''}`;
+    return `Discord ${e.status} (code ${e.code}): ${e.message}${hint ? `\n→ ${hint}` : ''}`;
   }
   return e?.message ?? String(e);
 }
@@ -74,7 +74,7 @@ export class Discord {
     if (id) {
       const c = pool.find((x) => x.id === id);
       if (c) return c;
-      throw new Error(`Salon ${id} introuvable sur ce serveur.`);
+      throw new Error(`Channel ${id} not found on this server.`);
     }
     let hits = pool.filter((c) => normName(c.name) === normName(ref));
     if (!hits.length && String(ref).includes('/')) {
@@ -84,8 +84,8 @@ export class Discord {
       hits = pool.filter((c) => parents.includes(c.parent_id) && normName(c.name) === normName(name));
     }
     if (hits.length === 1) return hits[0];
-    if (!hits.length) throw new Error(`Salon « ${ref} » introuvable.`);
-    throw new Error(`« ${ref} » correspond à plusieurs salons, précise l’id : ${hits.map((c) => `${c.name} [${typeName(c.type)}] ${c.id}`).join(' ; ')}`);
+    if (!hits.length) throw new Error(`Channel "${ref}" not found.`);
+    throw new Error(`"${ref}" matches several channels, give the id: ${hits.map((c) => `${c.name} [${typeName(c.type)}] ${c.id}`).join('; ')}`);
   }
 
   /** Channel or thread for message operations; threads are not in the guild channel list. */
@@ -93,7 +93,7 @@ export class Discord {
     const id = String(ref).match(/^(?:<#)?(\d{17,20})>?$/)?.[1];
     if (!id) return this.findChannel((await this.channels()).filter((c) => c.type !== 4), ref);
     const c = await this.req('GET', `/channels/${id}`);
-    if (c.guild_id !== this.guildId) throw new Error(`Le salon ${id} n’appartient pas au serveur configuré.`);
+    if (c.guild_id !== this.guildId) throw new Error(`Channel ${id} does not belong to the configured server.`);
     return c;
   }
 
@@ -103,8 +103,8 @@ export class Discord {
     const clean = String(ref).trim().replace(/^@/, '').toLowerCase();
     const hits = id ? roles.filter((r) => r.id === id) : roles.filter((r) => r.name.toLowerCase() === clean);
     if (hits.length === 1) return hits[0];
-    if (!hits.length) throw new Error(`Rôle « ${ref} » introuvable.`);
-    throw new Error(`« ${ref} » correspond à plusieurs rôles, précise l’id : ${hits.map((r) => `${r.name} ${r.id}`).join(' ; ')}`);
+    if (!hits.length) throw new Error(`Role "${ref}" not found.`);
+    throw new Error(`"${ref}" matches several roles, give the id: ${hits.map((r) => `${r.name} ${r.id}`).join('; ')}`);
   }
 
   async findMember(ref) {
@@ -118,8 +118,8 @@ export class Discord {
     let hits = found.filter((m) => same(m.user.username));
     if (!hits.length) hits = found.filter((m) => same(m.nick) || same(m.user.global_name));
     if (hits.length === 1) return hits[0];
-    const list = (hits.length ? hits : found).map((m) => `${m.user.username} ${m.user.id}`).join(' ; ');
-    throw new Error(`Membre « ${ref} » ${hits.length ? 'ambigu' : 'introuvable'}.${list ? ` Candidats : ${list}` : ''}`);
+    const list = (hits.length ? hits : found).map((m) => `${m.user.username} ${m.user.id}`).join('; ');
+    throw new Error(`Member "${ref}" ${hits.length ? 'is ambiguous' : 'not found'}.${list ? ` Candidates: ${list}` : ''}`);
   }
 
   /** Overwrite target: a role (name/id/@everyone) or a member ("user:<id>" or a mention). */
@@ -151,7 +151,7 @@ export class Discord {
     const asc = roles.filter((r) => r.id !== this.guildId && outranks(bot, r)).sort((a, b) => (outranks(a, b) ? 1 : -1));
     const blocked = ids.filter((id) => !asc.some((r) => r.id === id));
     if (blocked.length) {
-      throw new Error(`Rôles au-dessus (ou au niveau) du rôle du bot, impossible à déplacer : ${blocked.map((id) => roles.find((r) => r.id === id)?.name ?? id).join(', ')}`);
+      throw new Error(`Roles above (or level with) the bot’s role, cannot be moved: ${blocked.map((id) => roles.find((r) => r.id === id)?.name ?? id).join(', ')}`);
     }
     const queue = [...ids].reverse();
     const wanted = asc.map((r) => (ids.includes(r.id) ? queue.shift() : r.id));
@@ -165,17 +165,17 @@ export class Discord {
   /** Restrict raw API calls to the configured guild. */
   async assertPathAllowed(method, path) {
     if (!/^\/[A-Za-z0-9@/_:.-]*$/.test(path) || path.split('/').includes('..') || path.split('/').includes('.')) {
-      throw new Error('Chemin invalide (les paramètres vont dans « query »).');
+      throw new Error('Invalid path (parameters go in "query").');
     }
     const [, root, id, ...rest] = path.split('/');
     if (root === 'guilds' && id === this.guildId) {
-      if (method === 'DELETE' && !rest.filter(Boolean).length) throw new Error('Supprimer le serveur entier est bloqué.');
+      if (method === 'DELETE' && !rest.filter(Boolean).length) throw new Error('Deleting the whole server is blocked.');
       return;
     }
     if (root === 'channels' && SNOWFLAKE.test(id ?? '')) {
       const c = await this.req('GET', `/channels/${id}`);
       if (c.guild_id === this.guildId) return;
     }
-    throw new Error(`Chemin refusé : seuls /guilds/${this.guildId}/… et /channels/<salon de ce serveur>/… sont autorisés.`);
+    throw new Error(`Path refused: only /guilds/${this.guildId}/… and /channels/<channel of this server>/… are allowed.`);
   }
 }

@@ -2,7 +2,7 @@
   "name": "discord-admin-mcp",
   "version": "1.0.0",
   "private": true,
-  "description": "Serveur MCP pour administrer un serveur Discord via un bot",
+  "description": "MCP server to manage a Discord server through your own bot",
   "type": "module",
   "engines": {
     "node": ">=20"

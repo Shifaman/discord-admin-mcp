@@ -39,48 +39,48 @@ afterEach(async () => {
 });
 
 const PLAN = {
-  roles: [{ name: 'Admin', permissions: ['Administrator'], color: '#ff0000' }, { name: 'Modo', permissions: ['KICK_MEMBERS'] }, { name: 'Membre' }],
+  roles: [{ name: 'Admin', permissions: ['Administrator'], color: '#ff0000' }, { name: 'Mod', permissions: ['KICK_MEMBERS'] }, { name: 'Member' }],
   categories: [{
     name: 'Staff',
-    permissions: [{ target: '@everyone', deny: ['ViewChannel'] }, { target: 'Modo', allow: ['ViewChannel'] }],
-    channels: [{ name: 'staff chat', topic: 'x' }, { name: 'Vocal Staff', type: 'voice', permissions: [{ target: 'Modo', allow: ['Connect'] }] }],
+    permissions: [{ target: '@everyone', deny: ['ViewChannel'] }, { target: 'Mod', allow: ['ViewChannel'] }],
+    channels: [{ name: 'staff chat', topic: 'x' }, { name: 'Staff Voice', type: 'voice', permissions: [{ target: 'Mod', allow: ['Connect'] }] }],
   }],
 };
 
 test('permission helpers', () => {
   assert.equal(toBits(['view_channel', 'SendMessages']), 1024n | 2048n);
-  assert.throws(() => toBits(['Nope']), /inconnue/);
+  assert.throws(() => toBits(['Nope']), /Unknown/);
   assert.deepEqual(toNames('8'), ['Administrator']);
   assert.deepEqual(mergeOverwrite({ allow: '1024', deny: '2048' }, { allow: ['SendMessages'] }), { allow: '3072', deny: '0' });
-  assert.throws(() => mergeOverwrite(null, { allow: ['Speak'], deny: ['Speak'] }), /à la fois/);
+  assert.throws(() => mergeOverwrite(null, { allow: ['Speak'], deny: ['Speak'] }), /both allowed and denied/);
 });
 
 test('overview', async () => {
   const o = await ok('server_overview');
-  assert.equal(o.categories[0].salons.length, 1);
-  assert.match(o.roles[0], /Patron.*hors de portée/);
+  assert.equal(o.categories[0].channels.length, 1);
+  assert.match(o.roles[0], /Boss.*out of the bot’s reach/);
 });
 
 test('plan: simulation writes nothing, apply creates, rerun is a no-op', async () => {
   const sim = await ok('server_apply', { blueprint: PLAN });
-  assert.equal(sim.simulation, true);
+  assert.equal(sim.dry_run, true);
   assert.equal(fake.s.writes.length, 0);
 
   const real = await ok('server_apply', { blueprint: PLAN, dry_run: false });
   assert.deepEqual(real.actions, sim.actions);
-  assert.deepEqual(real.deja_present, ['rôle Membre']);
-  assert.ok(fs.existsSync(real.sauvegarde));
+  assert.deepEqual(real.already_present, ['role Member']);
+  assert.ok(fs.existsSync(real.backup));
 
   const role = (n) => fake.s.roles.find((r) => r.name === n);
-  assert.ok(outranks(role('Admin'), role('Modo')));
+  assert.ok(outranks(role('Admin'), role('Mod')));
   assert.ok(role('Admin').position < 5, 'stays below the bot');
   const cat = fake.s.channels.find((c) => c.name === 'Staff');
-  const voice = fake.s.channels.find((c) => c.name === 'Vocal Staff');
+  const voice = fake.s.channels.find((c) => c.name === 'Staff Voice');
   assert.equal(voice.parent_id, cat.id);
   assert.equal(voice.type, 2);
   const ow = Object.fromEntries(voice.permission_overwrites.map((o) => [o.id, o]));
   assert.equal(ow[GUILD].deny, '1024', 'inherited from the category');
-  assert.equal(ow[role('Modo').id].allow, String(1024n | (1n << 20n)), 'category and own rules merged');
+  assert.equal(ow[role('Mod').id].allow, String(1024n | (1n << 20n)), 'category and own rules merged');
 
   const n = fake.s.writes.length;
   const again = await ok('server_apply', { blueprint: PLAN, dry_run: false });
@@ -90,20 +90,20 @@ test('plan: simulation writes nothing, apply creates, rerun is a no-op', async (
 
 test('plan: invalid plan is refused before any write; failure resumes', async () => {
   const bad = structuredClone(PLAN);
-  bad.categories[0].permissions[1].target = 'Fantôme';
-  bad.roles[0].permissions = ['Bidon'];
+  bad.categories[0].permissions[1].target = 'Ghost';
+  bad.roles[0].permissions = ['Bogus'];
   const r = await call('server_apply', { blueprint: bad, dry_run: false });
   assert.ok(r.error);
-  assert.match(r.text, /Fantôme/);
-  assert.match(r.text, /Bidon/);
+  assert.match(r.text, /Ghost/);
+  assert.match(r.text, /Bogus/);
   assert.equal(fake.s.writes.length, 0);
 
-  fake.s.fail = (p, body) => body?.name === 'Vocal Staff';
+  fake.s.fail = (p, body) => body?.name === 'Staff Voice';
   const f = await call('server_apply', { blueprint: PLAN, dry_run: false });
   assert.ok(f.error);
-  assert.match(f.text, /Arrêt à l’étape.*Vocal Staff[\s\S]*Déjà fait[\s\S]*au-dessus/);
+  assert.match(f.text, /Stopped at step.*Staff Voice[\s\S]*Already done[\s\S]*placed above/);
   fake.s.fail = null;
-  assert.deepEqual((await ok('server_apply', { blueprint: PLAN, dry_run: false })).actions, ['créer salon Staff/Vocal Staff [voice]']);
+  assert.deepEqual((await ok('server_apply', { blueprint: PLAN, dry_run: false })).actions, ['create channel Staff/Staff Voice [voice]']);
 });
 
 test('new roles tied with the bot (real Discord behaviour)', async () => {
@@ -111,40 +111,40 @@ test('new roles tied with the bot (real Discord behaviour)', async () => {
   fake.s.roles[1].position = 1;
   await ok('server_apply', { blueprint: PLAN, dry_run: false });
   assert.ok(!fake.s.writes.some((w) => w.method === 'PATCH' && w.path.endsWith('/roles')), 'already in order: nothing sent');
-  await ok('role_reorder', { roles: ['Membre', 'Modo', 'Admin'] });
+  await ok('role_reorder', { roles: ['Member', 'Mod', 'Admin'] });
   const order = fake.s.roles.toSorted((a, b) => b.position - a.position).map((r) => r.name);
-  assert.deepEqual(order, ['Bot', 'Membre', 'Modo', 'Admin', '@everyone']);
+  assert.deepEqual(order, ['Bot', 'Member', 'Mod', 'Admin', '@everyone']);
 });
 
 test('export then reapply changes nothing', async () => {
   const e = await ok('server_export', { include_content: true });
-  const r = await ok('server_apply', { backup_file: path.basename(e.fichier) });
+  const r = await ok('server_apply', { backup_file: path.basename(e.file) });
   assert.deepEqual(r.actions, []);
   assert.ok((await call('server_apply', { backup_file: '../.env' })).error);
 });
 
 test('delete needs confirm', async () => {
   const p = await ok('channel_delete', { channels: ['general'] });
-  assert.equal(p.rien_na_ete_modifie, true);
+  assert.equal(p.nothing_changed, true);
   assert.equal(fake.s.writes.length, 0);
   await ok('channel_delete', { channels: ['general'], confirm: true });
   assert.equal(fake.s.channels.length, 1);
 });
 
 test('permissions_set merges and can cover a category', async () => {
-  await ok('permissions_set', { channels: ['Accueil'], include_children: true, permissions: [{ target: '@everyone', deny: ['ViewChannel'] }] });
+  await ok('permissions_set', { channels: ['Lobby'], include_children: true, permissions: [{ target: '@everyone', deny: ['ViewChannel'] }] });
   assert.equal(fake.s.channels[0].permission_overwrites[0].deny, String(2048 | 1024));
   assert.equal(fake.s.channels[1].permission_overwrites[0].deny, '1024');
 });
 
 test('member roles by nickname, role hierarchy error', async () => {
-  await ok('member_roles', { members: ['Al'], add: ['Membre'] });
+  await ok('member_roles', { members: ['Al'], add: ['Member'] });
   assert.equal(fake.s.writes.at(-1).path, `/guilds/${GUILD}/members/100000000000000003/roles/100000000000000010`);
-  assert.match((await call('role_reorder', { roles: ['Patron', 'Membre'] })).text, /au-dessus/);
+  assert.match((await call('role_reorder', { roles: ['Boss', 'Member'] })).text, /Roles above/);
 });
 
 test('messages do not ping by default; delete confirms exact ids', async () => {
-  await ok('message_send', { channel: '#general', content: '@everyone salut' });
+  await ok('message_send', { channel: '#general', content: '@everyone hi' });
   assert.deepEqual(fake.s.writes.at(-1).body.allowed_mentions, { parse: [] });
   const recent = [0n, 1n, 2n].map((i) => String((BigInt(Date.now() - 1420070400000) << 22n) + i));
   const old = '100000000000000500';
@@ -165,7 +165,7 @@ test('raw requests stay inside the guild and secrets are masked', async () => {
   const hooks = await call('discord_request', { method: 'GET', path: '/guilds/{guild}/webhooks' });
   assert.equal(hooks.error, false);
   assert.doesNotMatch(hooks.text, /SECRET/);
-  assert.equal((await ok('discord_request', { method: 'POST', path: '/guilds/{guild}/x', body: {} })).rien_na_ete_modifie, true);
+  assert.equal((await ok('discord_request', { method: 'POST', path: '/guilds/{guild}/x', body: {} })).nothing_changed, true);
   assert.equal(fake.s.writes.length, 0);
 });
 

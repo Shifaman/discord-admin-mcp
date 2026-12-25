@@ -1,14 +1,12 @@
 # discord-admin-mcp
 
-Serveur MCP qui permet à Claude d'administrer ton serveur Discord via ton propre bot : salons, rôles, permissions, membres, messages, sauvegarde de la structure.
+An MCP server that lets Claude manage your Discord server through your own bot: channels, roles, permissions, members, messages and structure backups.
 
-> **English:** an MCP server that lets Claude manage your Discord server through your own bot (channels, roles, permissions, members, messages). Tool descriptions and messages are in French.
-
-Projet indépendant, non affilié à Discord ni à Anthropic.
+Independent project, not affiliated with Discord or Anthropic.
 
 ## Installation
 
-Il faut [Node.js](https://nodejs.org) 20 ou plus récent.
+You need [Node.js](https://nodejs.org) 20 or later.
 
 ```sh
 git clone https://github.com/Shifaman/discord-admin-mcp.git
@@ -16,56 +14,56 @@ cd discord-admin-mcp
 npm install
 ```
 
-Puis :
+Then:
 
-1. Va sur https://discord.com/developers/applications > **New Application**, donne un nom.
-2. Onglet **Bot** :
-   - active **Server Members Intent** et **Message Content Intent** ;
-   - décoche **Public Bot** (si Discord refuse : onglet Installation > Install Link > None, puis réessaie) ;
-   - clique **Reset Token** et copie le token. Ne le colle jamais dans un chat.
-3. Dans ce dossier : `npm run setup`. L'assistant demande le token (caché), donne le lien d'invitation avec la permission Administrateur, puis ajoute le MCP à Claude Code.
-4. Dans Discord, Paramètres du serveur > Rôles : glisse le rôle du bot **tout en haut**.
-5. `npm run check` vérifie tout. Ouvre ensuite une nouvelle session Claude.
+1. Go to https://discord.com/developers/applications > **New Application** and give it a name.
+2. In the **Bot** tab:
+   - turn on **Server Members Intent** and **Message Content Intent**;
+   - turn off **Public Bot** (if Discord refuses: Installation tab > Install Link > None, then try again);
+   - click **Reset Token** and copy the token. Never paste it in a chat.
+3. In the project folder, run `npm run setup`. It asks for the token (hidden while you type), gives you the invite link with the Administrator permission, then adds the MCP server to Claude Code.
+4. In Discord, go to Server Settings > Roles and drag the bot's role **to the very top**.
+5. Run `npm run check` to verify everything, then open a new Claude session.
 
-Si tu déplaces ce dossier, relance `npm run setup` : le chemin est enregistré dans la config de Claude.
+If you move the folder, run `npm run setup` again: its path is stored in Claude's config.
 
-## Ce qu'il sait faire
+## What it can do
 
-| Domaine | Outils |
+| Area | Tools |
 |---|---|
-| Tout construire d'un coup | `server_apply` (plan complet, simulation d'abord), `server_export` (sauvegarde) |
-| Serveur | `server_overview`, `server_edit`, `audit_log` |
-| Salons | `channel_create`, `channel_edit`, `channel_reorder`, `channel_delete` |
+| Build everything at once | `server_apply` (full blueprint, dry run first), `server_export` (backup) |
+| Server | `server_overview`, `server_edit`, `audit_log` |
+| Channels | `channel_create`, `channel_edit`, `channel_reorder`, `channel_delete` |
 | Permissions | `permissions_get`, `permissions_set`, `permissions_copy` |
-| Rôles | `role_create`, `role_edit`, `role_reorder`, `role_delete` |
-| Membres | `member_list`, `member_roles`, `member_edit`, `member_moderate` |
+| Roles | `role_create`, `role_edit`, `role_reorder`, `role_delete` |
+| Members | `member_list`, `member_roles`, `member_edit`, `member_moderate` |
 | Bots | `bot_list`, `bot_invite_link` |
 | Messages | `message_send`, `message_edit`, `message_read`, `message_delete` |
-| Divers | invitations, webhooks, emojis, événements, AutoMod |
-| Le reste de l'API | `discord_request` |
+| Other | invites, webhooks, emojis, events, AutoMod |
+| The rest of the API | `discord_request` |
 
-## Message de bienvenue automatique
+## Automatic welcome messages
 
-Copie `welcome.example.json` en `welcome.json`, puis remplace les identifiants de serveur et de salon par les tiens (mode développeur de Discord, clic droit, **Copier l'identifiant**).
+Copy `welcome.example.json` to `welcome.json`, then replace the server and channel ids with your own (turn on Developer Mode in Discord, right-click, **Copy ID**).
 
-Double-clique ensuite sur `bienvenue.cmd` (Windows) ou lance `npm run welcome`, et laisse la fenêtre ouverte. Le bot passe en ligne et accueille chaque nouveau membre (et salue les départs si `goodbye` est configuré).
+Then double-click `welcome.cmd` (Windows) or run `npm run welcome`, and keep the window open. The bot goes online and greets every new member. It also announces departures if `goodbye` is configured.
 
-- Le texte se modifie dans `welcome.json`, sans redémarrage. Variables : `{mention}`, `{user}`, `{server}`, `{count}`. Chaque serveur a son bloc, avec `welcome` et/ou `goodbye`.
-- Les arrivées pendant que le script est arrêté ne sont pas rattrapées.
+- Edit the text in `welcome.json`; no restart needed. Variables: `{mention}`, `{user}`, `{server}`, `{count}`. Each server has its own block, with `welcome` and/or `goodbye`.
+- Members who join while the script is stopped are not greeted later.
 
-## Limites imposées par Discord
+## Limits set by Discord
 
-- Un bot ne peut pas en ajouter un autre : Claude prépare le lien, tu cliques sur Autoriser.
-- Le bot ne peut pas toucher aux rôles placés au-dessus du sien, ni au propriétaire.
-- Un salon supprimé perd ses messages pour toujours. Les sauvegardes ne contiennent que la structure.
-- Le bot apparaît hors ligne quand le script de bienvenue ne tourne pas. Le MCP fonctionne quand même.
+- A bot cannot add another bot: Claude prepares the link, you click Authorize.
+- The bot cannot touch roles placed above its own, or the server owner.
+- A deleted channel loses its messages forever. Backups only contain the structure.
+- The bot appears offline when the welcome script is not running. The MCP server still works.
 
-## Sécurité
+## Security
 
-- Le token est en clair dans `.env` : ne partage pas ce fichier. En cas de fuite, **Reset Token** puis `npm run setup`.
-- Les outils agissent uniquement sur le serveur choisi à l'installation.
-- Les suppressions et sanctions affichent un aperçu et attendent `confirm=true`. C'est une consigne donnée à Claude, pas un verrou : garde les demandes d'autorisation de Claude actives pour ces outils.
+- The token is stored in plain text in `.env`: do not share that file. If it leaks, click **Reset Token**, then run `npm run setup` again.
+- The tools only act on the server chosen during setup.
+- Deletions and sanctions show a preview and wait for `confirm=true`. This is an instruction given to Claude, not a lock: keep Claude's permission prompts on for these tools.
 
-## Développement
+## Development
 
-`npm test` lance les tests sur une fausse API Discord locale.
+`npm test` runs the tests against a local fake Discord API.

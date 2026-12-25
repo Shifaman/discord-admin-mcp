@@ -79,7 +79,7 @@ export async function saveBackup(d, label = 'backup') {
 }
 
 export function readBackup(name) {
-  if (path.basename(name) !== name) throw new Error('Donne seulement le nom du fichier, présent dans le dossier backups.');
+  if (path.basename(name) !== name) throw new Error('Give only the name of a file in the backups folder.');
   return JSON.parse(fs.readFileSync(path.join(BACKUP_DIR, name), 'utf8'));
 }
 
@@ -103,8 +103,8 @@ export async function applyBlueprint(d, bp, { dryRun = true, updateExisting = fa
   const check = (fn) => { try { fn(); } catch (e) { problems.push(e.message); } };
   const isEveryone = (n) => /^@?everyone$/i.test(n);
   const kindKey = (c) => `${normName(c.name)}|${isVoice(CHANNEL_TYPES[c.type ?? 'text'])}`;
-  for (const n of duplicates(wantRoles, (r) => r.name.toLowerCase())) problems.push(`Rôle en double dans le plan : ${n}`);
-  for (const n of duplicates(categories, (c) => normName(c.name))) problems.push(`Catégorie en double dans le plan : ${n}`);
+  for (const n of duplicates(wantRoles, (r) => r.name.toLowerCase())) problems.push(`Duplicate role in the blueprint: ${n}`);
+  for (const n of duplicates(categories, (c) => normName(c.name))) problems.push(`Duplicate category in the blueprint: ${n}`);
   const planned = new Set(wantRoles.map((r) => r.name.toLowerCase()));
   const checkPerms = (list = []) => {
     for (const p of list) {
@@ -119,13 +119,13 @@ export async function applyBlueprint(d, bp, { dryRun = true, updateExisting = fa
   for (const { cat, list } of groups) {
     if (cat) {
       checkPerms(cat.permissions);
-      if (channels.filter((c) => c.type === 4 && normName(c.name) === normName(cat.name)).length > 1) problems.push(`Plusieurs catégories existantes s’appellent « ${cat.name} ».`);
+      if (channels.filter((c) => c.type === 4 && normName(c.name) === normName(cat.name)).length > 1) problems.push(`Several existing categories are named "${cat.name}".`);
     }
-    if (cat && list.length > 50) problems.push(`Catégorie « ${cat.name} » : 50 salons maximum.`);
-    for (const n of duplicates(list, kindKey)) problems.push(`Salon en double dans « ${cat?.name ?? 'sans catégorie'} » : ${n}`);
+    if (cat && list.length > 50) problems.push(`Category "${cat.name}": 50 channels maximum.`);
+    for (const n of duplicates(list, kindKey)) problems.push(`Duplicate channel in "${cat?.name ?? 'no category'}": ${n}`);
     for (const c of list) checkPerms(c.permissions);
   }
-  if (problems.length) throw new Error(`Plan refusé, rien n’a été modifié :\n- ${[...new Set(problems)].join('\n- ')}`);
+  if (problems.length) throw new Error(`Blueprint refused, nothing was changed:\n- ${[...new Set(problems)].join('\n- ')}`);
 
   // --- execution
   const done = [];
@@ -135,7 +135,7 @@ export async function applyBlueprint(d, bp, { dryRun = true, updateExisting = fa
   let step = '';
   try {
     for (const r of wantRoles) {
-      step = `rôle ${r.name}`;
+      step = `role ${r.name}`;
       const existing = isEveryone(r.name)
         ? roles.find((x) => x.id === d.guildId)
         : roles.find((x) => x.name.toLowerCase() === r.name.toLowerCase());
@@ -150,21 +150,21 @@ export async function applyBlueprint(d, bp, { dryRun = true, updateExisting = fa
           await d.g('PATCH', `/roles/${existing.id}`, { body, reason });
         }
       }
-      done.push(`${existing ? 'modifier' : 'créer'} ${step}`);
+      done.push(`${existing ? 'edit' : 'create'} ${step}`);
     }
     if (createdRoles.length > 1) {
-      step = 'ordre des rôles';
+      step = 'role order';
       await d.orderRoles(createdRoles, reason);
     }
 
     for (const { cat, list } of groups) {
       let parent = null;
       if (cat) {
-        step = `catégorie ${cat.name}`;
+        step = `category ${cat.name}`;
         parent = channels.find((c) => c.type === 4 && normName(c.name) === normName(cat.name));
         if (parent && !updateExisting) kept.push(step);
         else {
-          done.push(`${parent ? 'modifier' : 'créer'} ${step}`);
+          done.push(`${parent ? 'edit' : 'create'} ${step}`);
           if (!dryRun) {
             const permission_overwrites = cat.permissions && mergeOverwrites(parent?.permission_overwrites, resolve(cat.permissions));
             parent = parent
@@ -175,7 +175,7 @@ export async function applyBlueprint(d, bp, { dryRun = true, updateExisting = fa
       }
       for (const c of list) {
         const type = CHANNEL_TYPES[c.type ?? 'text'];
-        step = `salon ${cat ? `${cat.name}/` : ''}${c.name} [${c.type ?? 'text'}]`;
+        step = `channel ${cat ? `${cat.name}/` : ''}${c.name} [${c.type ?? 'text'}]`;
         const existing = (!cat || parent) && channels.find(
           (x) => x.type !== 4 && (x.parent_id ?? null) === (parent?.id ?? null) && sameChannelKind(x.type, type) && normName(x.name) === normName(c.name),
         );
@@ -191,12 +191,12 @@ export async function applyBlueprint(d, bp, { dryRun = true, updateExisting = fa
             await d.g('POST', '/channels', { body: { ...channelBody(c), type, parent_id: parent?.id, permission_overwrites }, reason });
           }
         }
-        done.push(`${existing ? 'modifier' : 'créer'} ${step}`);
+        done.push(`${existing ? 'edit' : 'create'} ${step}`);
       }
     }
   } catch (e) {
-    e.message = `Arrêt à l’étape « ${step} » : ${e.message}\nDéjà fait : ${done.join(', ') || 'rien'}.\nRelancer le même plan reprend sans créer de doublon.`;
+    e.message = `Stopped at step "${step}": ${e.message}\nAlready done: ${done.join(', ') || 'nothing'}.\nRunning the same blueprint again resumes without creating duplicates.`;
     throw e;
   }
-  return { simulation: dryRun, actions: done, deja_present: kept };
+  return { dry_run: dryRun, actions: done, already_present: kept };
 }

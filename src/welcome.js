@@ -7,7 +7,7 @@ import { Client, escapeMarkdown, Events, GatewayIntentBits, Partials } from 'dis
 import { loadConfig, ROOT } from './config.js';
 
 const LOCK_PORT = 47613;
-const log = (...a) => console.log(new Date().toLocaleString('fr-FR'), ...a);
+const log = (...a) => console.log(new Date().toLocaleString(), ...a);
 // Read at each arrival, so edits to the text apply without a restart.
 const SETTINGS_FILE = path.join(ROOT, 'welcome.json');
 const readSettings = () => JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
@@ -46,31 +46,31 @@ export async function announce(kind, member, settings) {
 /** Two copies running would post every welcome twice. */
 function takeLock() {
   return new Promise((resolve, reject) => {
-    net.createServer().once('error', () => reject(new Error('Le script de bienvenue tourne déjà.'))).once('listening', resolve).listen(LOCK_PORT, '127.0.0.1');
+    net.createServer().once('error', () => reject(new Error('The welcome script is already running.'))).once('listening', resolve).listen(LOCK_PORT, '127.0.0.1');
   });
 }
 
 async function main() {
   const { token } = loadConfig();
-  if (!token) throw new Error('Bot non configuré : lance « npm run setup ».');
-  if (!fs.existsSync(SETTINGS_FILE)) throw new Error('welcome.json absent : copie welcome.example.json sous ce nom et mets tes identifiants.');
+  if (!token) throw new Error('Bot not configured: run "npm run setup".');
+  if (!fs.existsSync(SETTINGS_FILE)) throw new Error('welcome.json is missing: copy welcome.example.json to that name and fill in your ids.');
   readSettings();
   await takeLock();
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers], partials: [Partials.GuildMember, Partials.User] });
-  client.once(Events.ClientReady, (c) => log(`${c.user.username} est en ligne sur : ${c.guilds.cache.map((g) => `${g.name}${readSettings()[g.id] ? "" : " (non configuré)"}`).join(", ")}`));
+  client.once(Events.ClientReady, (c) => log(`${c.user.username} is online on: ${c.guilds.cache.map((g) => `${g.name}${readSettings()[g.id] ? "" : " (not configured)"}`).join(", ")}`));
   for (const [event, kind] of [[Events.GuildMemberAdd, 'welcome'], [Events.GuildMemberRemove, 'goodbye']]) {
     client.on(event, async (member) => {
       try {
-        if (await announce(kind, member, readSettings())) log(`${member.guild.name} : ${kind} pour ${member.user.username}`);
+        if (await announce(kind, member, readSettings())) log(`${member.guild.name}: ${kind} for ${member.user.username}`);
       } catch (e) {
-        log(`${member.guild.name} : échec ${kind} pour ${member.user?.username ?? member.id} : ${e.message}`);
+        log(`${member.guild.name}: ${kind} failed for ${member.user?.username ?? member.id}: ${e.message}`);
       }
     });
   }
-  client.on(Events.Error, (e) => log(`Erreur : ${e.message}`));
+  client.on(Events.Error, (e) => log(`Error: ${e.message}`));
   await client.login(token);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((e) => { log(`Erreur : ${e.message}`); process.exit(1); });
+  main().catch((e) => { log(`Error: ${e.message}`); process.exit(1); });
 }

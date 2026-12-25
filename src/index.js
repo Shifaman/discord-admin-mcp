@@ -9,7 +9,7 @@ let key;
 /** Created lazily: the server still starts and explains itself when setup has not been run. */
 function getClient() {
   const cfg = loadConfig();
-  if (!cfg.token || !cfg.guildId) throw new Error('Bot non configuré : lance « npm run setup » dans le dossier du projet.');
+  if (!cfg.token || !cfg.guildId) throw new Error('Bot not configured: run "npm run setup" in the project folder.');
   const k = `${cfg.token}|${cfg.guildId}`;
   if (k !== key) {
     client = new Discord(cfg);

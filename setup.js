@@ -11,7 +11,7 @@ const SERVER_NAME = 'discord-admin';
 
 /** Read a line without showing it on screen. */
 function askSecret(label) {
-  if (!process.stdin.isTTY) throw new Error('Lance cette commande dans un vrai terminal.');
+  if (!process.stdin.isTTY) throw new Error('Run this command in a real terminal.');
   process.stdout.write(label);
   return new Promise((resolve, reject) => {
     let value = '';
@@ -28,7 +28,7 @@ function askSecret(label) {
     const onData = (chunk) => {
       // Strip bracketed-paste markers some terminals add around pasted text.
       for (const ch of chunk.replace(/\x1b\[20[01]~/g, '')) {
-        if (ch === '\u0003') return finish(() => reject(new Error('Annulé.')));
+        if (ch === '\u0003') return finish(() => reject(new Error('Cancelled.')));
         if (ch === '\r' || ch === '\n') return finish(() => resolve(value.trim()));
         if (ch === '\u007f' || ch === '\b') value = value.slice(0, -1);
         else if (ch >= ' ') { value += ch; process.stdout.write('*'); }
@@ -62,55 +62,55 @@ async function check(d) {
   const top = await d.botTopRole(roles);
   const above = roles.filter((r) => outranks(r, top)).map((r) => r.name);
   const flags = app.flags ?? 0;
-  console.log(`\nServeur : ${g.name}\nBot     : ${me.username}`);
-  console.log(`${admin ? '[OK]' : '[!!]'} Permission Administrateur`);
-  console.log(above.length ? `[!!] Rôles au-dessus du bot, qu'il ne pourra pas gérer : ${above.join(', ')}\n     Paramètres du serveur > Rôles : glisse le rôle du bot tout en haut.` : '[OK] Rôle du bot tout en haut');
-  console.log(`${flags & (1 << 14 | 1 << 15) ? '[OK]' : '[!!]'} Server Members Intent (lister les membres)`);
-  console.log(`${flags & (1 << 18 | 1 << 19) ? '[OK]' : '[!!]'} Message Content Intent (lire le texte des messages)`);
-  if (app.bot_public) console.log('[i]  Bot public : décoche « Public Bot » pour que personne d’autre ne puisse l’inviter.');
+  console.log(`\nServer: ${g.name}\nBot:    ${me.username}`);
+  console.log(`${admin ? '[OK]' : '[!!]'} Administrator permission`);
+  console.log(above.length ? `[!!] Roles above the bot, which it cannot manage: ${above.join(', ')}\n     Server Settings > Roles: drag the bot’s role to the top.` : '[OK] Bot role at the top');
+  console.log(`${flags & (1 << 14 | 1 << 15) ? '[OK]' : '[!!]'} Server Members Intent (list members)`);
+  console.log(`${flags & (1 << 18 | 1 << 19) ? '[OK]' : '[!!]'} Message Content Intent (read message text)`);
+  if (app.bot_public) console.log('[i]  Public bot: turn off "Public Bot" so nobody else can invite it.');
 }
 
 async function main() {
   const saved = loadConfig();
   if (process.argv.includes('--check')) {
-    if (!saved.token || !saved.guildId) throw new Error('Pas encore configuré : lance « npm run setup ».');
+    if (!saved.token || !saved.guildId) throw new Error('Not configured yet: run "npm run setup".');
     return check(new Discord(saved));
   }
 
-  console.log('Configuration du bot Discord. Le token reste sur ce PC, dans le fichier .env.\n');
+  console.log('Discord bot setup. The token stays on this computer, in the .env file.\n');
   let token = saved.token;
-  if (!token || (await ask('Un token est déjà enregistré. Le garder ? (O/n) ')).toLowerCase() === 'n') {
-    token = await askSecret('Colle le token du bot puis Entrée : ');
+  if (!token || (await ask('A token is already saved. Keep it? (Y/n) ')).toLowerCase() === 'n') {
+    token = await askSecret('Paste the bot token, then press Enter: ');
   }
   const d = new Discord({ token, guildId: '' });
   const me = await d.me();
   const app = await d.req('GET', '/applications/@me');
-  console.log(`Token valide, bot : ${me.username}`);
+  console.log(`Valid token, bot: ${me.username}`);
 
   let guilds = await d.req('GET', '/users/@me/guilds');
-  while (!guilds.length || (await ask(`Le bot est sur : ${guilds.map((g) => g.name).join(', ')}. L'inviter sur un autre serveur ? (o/N) `)).toLowerCase() === 'o') {
-    console.log(`\nOuvre ce lien, choisis ton serveur et valide :\nhttps://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot+applications.commands&permissions=8\n`);
-    await ask('Entrée une fois le bot ajouté… ');
+  while (!guilds.length || (await ask(`The bot is on: ${guilds.map((g) => g.name).join(', ')}. Invite it to another server? (y/N) `)).toLowerCase() === 'y') {
+    console.log(`\nOpen this link, pick your server and approve:\nhttps://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot+applications.commands&permissions=8\n`);
+    await ask('Press Enter once the bot is added… ');
     guilds = await d.req('GET', '/users/@me/guilds');
   }
   let guild = guilds[0];
   if (guilds.length > 1) {
     guilds.forEach((g, i) => console.log(`${i + 1}. ${g.name}`));
-    do { guild = guilds[Number(await ask('Numéro du serveur à gérer : ')) - 1]; } while (!guild);
+    do { guild = guilds[Number(await ask('Number of the server to manage: ')) - 1]; } while (!guild);
   }
 
   fs.writeFileSync(ENV_FILE, `DISCORD_TOKEN=${token}\nDISCORD_GUILD_ID=${guild.id}\n`, { mode: 0o600 });
   await check(new Discord({ token, guildId: guild.id }));
 
   const entry = { type: 'stdio', command: process.execPath, args: [path.join(ROOT, 'src', 'index.js')], env: {} };
-  if ((await ask(`\nAjouter le serveur MCP « ${SERVER_NAME} » à Claude Code (${CLAUDE_CONFIG}) ? (O/n) `)).toLowerCase() !== 'n') {
+  if ((await ask(`\nAdd the "${SERVER_NAME}" MCP server to Claude Code (${CLAUDE_CONFIG})? (Y/n) `)).toLowerCase() !== 'n') {
     registerMcp(CLAUDE_CONFIG, entry);
-    console.log('Ajouté. Ouvre une nouvelle session Claude pour l’utiliser.');
+    console.log('Added. Open a new Claude session to use it.');
   } else {
-    console.log(`À ajouter toi-même dans mcpServers :\n${JSON.stringify({ [SERVER_NAME]: entry }, null, 2)}`);
+    console.log(`Add this yourself under mcpServers:\n${JSON.stringify({ [SERVER_NAME]: entry }, null, 2)}`);
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'setup.js')) {
-  main().catch((e) => { console.error(`\nErreur : ${explainError(e)}`); process.exitCode = 1; });
+  main().catch((e) => { console.error(`\nError: ${explainError(e)}`); process.exitCode = 1; });
 }
