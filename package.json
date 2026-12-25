@@ -19,5 +19,6 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "discord.js": "^14.29.0",
     "zod": "^4.6.7"
-  }
+  },
+  "license": "MIT"
 }

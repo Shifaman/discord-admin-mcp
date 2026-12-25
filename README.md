@@ -67,3 +67,7 @@ Then double-click `welcome.cmd` (Windows) or run `npm run welcome`, and keep the
 ## Development
 
 `npm test` runs the tests against a local fake Discord API.
+
+## License
+
+[MIT](LICENSE)
